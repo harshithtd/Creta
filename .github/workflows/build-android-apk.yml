@@ -1,0 +1,126 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build My Car App APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Strip unused screenshots from APK bundle
+        run: |
+          if [ -d "dist/assets/aistudio" ]; then
+            find dist/assets/aistudio -type f -name 'Screenshot_*.jpg' -delete
+          fi
+
+      - name: Install Capacitor Android tooling
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+      - name: Generate Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Configure landscape fullscreen & app icons
+        run: |
+          python3 - <<'EOF'
+          import os, shutil, xml.etree.ElementTree as ET
+
+          manifest_path = 'android/app/src/main/AndroidManifest.xml'
+          if os.path.exists(manifest_path):
+              ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
+              tree = ET.parse(manifest_path)
+              root = tree.getroot()
+              ns = '{http://schemas.android.com/apk/res/android}'
+
+              # Lock app to landscape on Android car head units
+              app = root.find('application')
+              if app is not None:
+                  app.set(f'{ns}usesCleartextTraffic', 'true')
+                  for act in app.findall('activity'):
+                      act.set(f'{ns}screenOrientation', 'sensorLandscape')
+
+              # Ensure audio/network permissions exist for optional mic visualizer
+              existing = {
+                  el.get(f'{ns}name')
+                  for el in root.findall('uses-permission')
+              }
+              for perm in ['android.permission.INTERNET', 'android.permission.RECORD_AUDIO']:
+                  if perm not in existing:
+                      el = ET.SubElement(root, 'uses-permission')
+                      el.set(f'{ns}name', perm)
+
+              tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+
+          # Copy custom dark speedometer icon into Android mipmap folders
+          src_512 = 'public/pwa-512x512.png'
+          src_192 = 'public/pwa-192x192.png'
+          res_dir = 'android/app/src/main/res'
+          if os.path.exists(src_512) and os.path.exists(res_dir):
+              for root_d, _, files in os.walk(res_dir):
+                  if 'mipmap-' in root_d:
+                      for f in files:
+                          if f.startswith('ic_launcher') and f.endswith('.png'):
+                              target = os.path.join(root_d, f)
+                              use_src = src_192 if any(k in root_d for k in ['mdpi', 'hdpi']) and os.path.exists(src_192) else src_512
+                              shutil.copyfile(use_src, target)
+              bg_xml = os.path.join(res_dir, 'values', 'ic_launcher_background.xml')
+              if os.path.exists(bg_xml):
+                  with open(bg_xml, 'r', encoding='utf-8') as f:
+                      content = f.read()
+                  import re
+                  content = re.sub(r'#[0-9a-fA-F]{6,8}', '#08090c', content)
+                  with open(bg_xml, 'w', encoding='utf-8') as f:
+                      f.write(content)
+          EOF
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK output
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk MyCarApp-debug.apk
+          ls -lh MyCarApp-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyCarApp-Android-APK
+          path: MyCarApp-debug.apk
+          retention-days: 30
