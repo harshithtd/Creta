@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import {
   ChevronLeft,
   CornerUpRight,
+  ExternalLink,
   Minus,
   Navigation,
   Plus,
 } from 'lucide-react';
 import { NAV_DESTINATIONS } from '../data/catalog';
 import { ColorTheme, NavDestination } from '../types';
+import { openGoogleMaps } from '../utils/maps';
 import { MiniMap } from './MiniMap';
 
 interface NavigationViewProps {
@@ -31,7 +33,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
 
       {/* Top Turn-by-Turn Banner */}
       <div className="absolute left-4 right-4 top-4 z-10 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-3">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -57,6 +59,15 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
               </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => openGoogleMaps(`${destination.name} ${destination.subtitle}`, true)}
+            className="flex min-h-[48px] items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold tracking-[0.06em] text-[#08090c] shadow-lg transition-transform hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap"
+          >
+            <ExternalLink className="h-4 w-4" />
+            <span>Open in Google Maps</span>
+          </button>
         </div>
 
         {/* Zoom Buttons */}

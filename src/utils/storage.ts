@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     { x: 42.2, y: 50.8 },
   ],
   welcomeEnabled: true,
-  welcomeSpeech: true,
+  welcomeSpeech: false,
   goodbyeEnabled: true,
   customWelcomeAudio: null,
   customWelcomeAudioName: null,
@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   warningChime: true,
   warnings: DEFAULT_WARNINGS,
+  carplayPackage: 'com.shihab.diplay',
 };
 
 export function loadSettings(): AppSettings {

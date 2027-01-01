@@ -5,6 +5,7 @@ import {
   Music,
   Phone,
   Settings,
+  Smartphone,
   Sun,
   Wifi,
 } from 'lucide-react';
@@ -14,6 +15,8 @@ import { formatClockTime } from '../utils/storage';
 interface DockProps {
   activeScreen: ScreenId;
   onNavigate: (screen: ScreenId) => void;
+  onOpenGoogleMaps: () => void;
+  onOpenCarPlay: () => void;
   daylightBoost: boolean;
   onToggleDaylight: () => void;
   now: Date;
@@ -33,6 +36,8 @@ const NAV_ITEMS: Array<{
 export const Dock: React.FC<DockProps> = ({
   activeScreen,
   onNavigate,
+  onOpenGoogleMaps,
+  onOpenCarPlay,
   daylightBoost,
   onToggleDaylight,
   now,
@@ -42,7 +47,7 @@ export const Dock: React.FC<DockProps> = ({
   return (
     <>
       {/* Desktop / Landscape Car Head-Unit Left Dock */}
-      <aside className="hidden sm:flex h-full w-[82px] lg:w-[92px] shrink-0 flex-col items-center justify-between border-r border-white/[0.06] bg-[#0b0d12]/95 py-4 px-2">
+      <aside className="hidden sm:flex h-full w-[82px] lg:w-[92px] shrink-0 flex-col items-center justify-between cockpit-dock py-4 px-2">
         {/* Top Clock + Signal */}
         <button
           type="button"
@@ -66,7 +71,7 @@ export const Dock: React.FC<DockProps> = ({
               <button
                 key={id}
                 type="button"
-                onClick={() => onNavigate(id)}
+                onClick={() => (id === 'navigation' ? onOpenGoogleMaps() : onNavigate(id))}
                 className="group flex flex-col items-center gap-1.5 rounded-2xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-w-[60px] min-h-[56px] justify-center"
               >
                 <span
@@ -93,6 +98,20 @@ export const Dock: React.FC<DockProps> = ({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={onOpenCarPlay}
+            title="Open CarPlay (DiPlay)"
+            aria-label="Open CarPlay in DiPlay"
+            className="group flex flex-col items-center gap-1.5 rounded-2xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-w-[60px] min-h-[56px] justify-center"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/25 bg-emerald-500/12 text-emerald-400 transition-all duration-150 group-hover:bg-emerald-500/22 group-hover:shadow-[0_0_18px_rgba(16,185,129,0.35)]">
+              <Smartphone className="h-5 w-5" />
+            </span>
+            <span className="text-[11px] font-medium tracking-tight whitespace-nowrap text-zinc-300 group-hover:text-white">
+              CarPlay
+            </span>
+          </button>
         </nav>
 
         {/* Bottom Utility Row: Daylight & Settings */}
@@ -128,7 +147,7 @@ export const Dock: React.FC<DockProps> = ({
 
       {/* Mobile Portrait Bottom Bar */}
       <nav
-        className="sm:hidden fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-white/[0.08] bg-[#0b0d12]/95 px-2 backdrop-blur-md"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-white/[0.08] bg-[#07090c]/96 px-2 backdrop-blur-md"
         aria-label="Primary car navigation mobile"
       >
         <button
@@ -150,7 +169,7 @@ export const Dock: React.FC<DockProps> = ({
             <button
               key={id}
               type="button"
-              onClick={() => onNavigate(id)}
+              onClick={() => (id === 'navigation' ? onOpenGoogleMaps() : onNavigate(id))}
               className="flex min-h-[44px] min-w-[56px] flex-col items-center justify-center gap-1 text-[10px] font-medium"
             >
               <Icon
@@ -161,6 +180,15 @@ export const Dock: React.FC<DockProps> = ({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={onOpenCarPlay}
+          aria-label="Open CarPlay"
+          className="flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-emerald-400"
+        >
+          <Smartphone className="h-5 w-5" />
+          <span>CarPlay</span>
+        </button>
         <button
           type="button"
           onClick={() => onNavigate('settings')}

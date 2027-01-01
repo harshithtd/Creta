@@ -2,9 +2,9 @@
   "appId": "com.personal.mycarapp",
   "appName": "My Car App",
   "webDir": "dist",
-  "backgroundColor": "#08090c",
+  "backgroundColor": "#050608",
   "android": {
-    "backgroundColor": "#08090c",
+    "backgroundColor": "#050608",
     "allowMixedContent": true,
     "captureInput": true
   },

@@ -34,12 +34,20 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
   return (
     <div
       onClick={onFinish}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#08090c] p-6 cursor-pointer overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#050608] p-6 cursor-pointer overflow-hidden"
     >
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(55% 45% at 50% 50%, rgba(var(--accent-rgb), 0.14) 0%, transparent 72%)',
+        }}
+      />
       {stage === 'badge' ? (
-        <div className="flex flex-col items-center gap-6 animate-fade-in">
+        <div className="relative z-10 flex flex-col items-center gap-6 animate-fade-in">
           <div
-            className="flex h-28 w-28 items-center justify-center rounded-full border border-white/25 bg-gradient-to-b from-zinc-700/40 via-zinc-900 to-black shadow-[0_0_60px_rgba(255,255,255,0.18)]"
+            className="flex h-28 w-28 items-center justify-center rounded-full border border-white/25 bg-gradient-to-b from-zinc-700/40 via-zinc-900 to-black"
+            style={{ boxShadow: `0 0 65px rgba(${theme.accentRgb}, 0.25)` }}
           >
             <span className="font-display text-3xl font-semibold tracking-[0.14em] text-zinc-100 uppercase">
               {badgeLabel.length > 1 ? badgeLabel.slice(0, 1) : badgeLabel}
@@ -58,7 +66,7 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
           />
         </div>
       ) : (
-        <div className="flex w-full max-w-5xl flex-col items-center animate-welcome-rise">
+        <div className="relative z-10 flex w-full max-w-5xl flex-col items-center animate-welcome-rise">
           <CarStage
             car={car}
             paintId={settings.paintId}

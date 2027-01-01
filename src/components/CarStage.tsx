@@ -12,7 +12,11 @@ interface CarStageProps {
   customPhoto?: string | null;
   customHeadlights?: [HeadlightPoint, HeadlightPoint];
   headlightsOn?: boolean;
+  headlightIgnite?: boolean;
   blinking?: boolean;
+  bodyBrightness?: number;
+  showReflection?: boolean;
+  hideAura?: boolean;
   calibratingIndex?: 0 | 1 | null;
   onCalibratePoint?: (point: HeadlightPoint) => void;
   className?: string;
@@ -27,7 +31,11 @@ export const CarStage: React.FC<CarStageProps> = ({
   customPhoto,
   customHeadlights,
   headlightsOn = false,
+  headlightIgnite = false,
   blinking = false,
+  bodyBrightness = 1,
+  showReflection = false,
+  hideAura = false,
   calibratingIndex = null,
   onCalibratePoint,
   className = '',
@@ -40,7 +48,8 @@ export const CarStage: React.FC<CarStageProps> = ({
   const lights = customPhoto && customHeadlights ? customHeadlights : car.headlights;
 
   const filterParts: string[] = [];
-  if (paint.brightness) filterParts.push(`brightness(${paint.brightness})`);
+  const combinedBrightness = (paint.brightness ?? 1) * bodyBrightness;
+  if (combinedBrightness !== 1) filterParts.push(`brightness(${combinedBrightness})`);
   if (paint.contrast) filterParts.push(`contrast(${paint.contrast})`);
   if (paint.saturate !== undefined) filterParts.push(`saturate(${paint.saturate})`);
   const imgFilter = filterParts.length > 0 ? filterParts.join(' ') : undefined;
@@ -67,27 +76,60 @@ export const CarStage: React.FC<CarStageProps> = ({
   return (
     <div
       onClick={handleClickStage}
-      className={`relative w-full aspect-video max-h-full overflow-hidden select-none bg-[#08090c] ${
+      className={`relative w-full aspect-video max-h-full overflow-hidden select-none bg-[#050608] ${
         calibratingIndex !== null ? 'cursor-crosshair' : ''
       } ${className}`}
     >
-      {/* Subtle studio ambient radial glow behind car */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(62% 52% at 50% 56%, rgba(255,255,255,0.06) 0%, rgba(16,18,24,0.22) 48%, rgba(8,9,12,0) 78%)',
-        }}
-      />
+      {/* Dramatic theme-matched studio halo behind the car */}
+      {!hideAura && (
+        <>
+          <div
+            className="pointer-events-none absolute inset-0 animate-aura-breath"
+            style={{
+              background:
+                'radial-gradient(56% 46% at 50% 54%, rgba(var(--accent-rgb), 0.16) 0%, rgba(255,255,255,0.04) 40%, rgba(5,6,8,0) 76%)',
+            }}
+          />
+          {/* Subtle floor horizon glow beneath the tires */}
+          <div
+            className="pointer-events-none absolute inset-x-[10%] bottom-[8%] h-[22%] blur-2xl"
+            style={{
+              background:
+                'radial-gradient(50% 70% at 50% 50%, rgba(var(--accent-rgb), 0.18) 0%, transparent 72%)',
+            }}
+          />
+        </>
+      )}
 
       {!imgError ? (
         <div className="relative h-full w-full">
+          {/* Optional glossy dark showroom floor mirror reflection */}
+          {showReflection && (
+            <img
+              src={activeSrc}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="pointer-events-none absolute left-0 right-0 top-[76%] h-full w-full object-contain object-center transition-all duration-700"
+              style={{
+                transform: 'scaleY(-0.62)',
+                transformOrigin: 'top center',
+                filter: `brightness(${Math.max(0.08, combinedBrightness * 0.52)}) blur(1.5px)`,
+                opacity: 0.34,
+                WebkitMaskImage:
+                  'linear-gradient(to bottom, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.18) 38%, transparent 70%)',
+                maskImage:
+                  'linear-gradient(to bottom, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.18) 38%, transparent 70%)',
+              }}
+            />
+          )}
+
           <img
             src={activeSrc}
             alt={`${car.brand} ${car.model}`}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="h-full w-full object-contain object-center transition-all duration-300"
+            className="h-full w-full object-contain object-center transition-all duration-700"
             style={{ filter: imgFilter }}
             draggable={false}
           />
@@ -131,27 +173,30 @@ export const CarStage: React.FC<CarStageProps> = ({
             />
           )}
 
-          {/* Top & side studio vignette melts any edge softbox cleanly into #08090c */}
+          {/* Top & side studio vignette melts any edge softbox cleanly into background */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
-              background:
-                'linear-gradient(to bottom, #08090c 0%, rgba(8,9,12,0.75) 8%, rgba(8,9,12,0) 20%, rgba(8,9,12,0) 86%, #08090c 100%)',
+              background: showReflection
+                ? 'linear-gradient(to bottom, #030406 0%, rgba(3,4,6,0.75) 6%, rgba(3,4,6,0) 18%, rgba(3,4,6,0) 80%, rgba(3,4,6,0.88) 96%, #030406 100%)'
+                : 'linear-gradient(to bottom, #050608 0%, rgba(5,6,8,0.78) 8%, rgba(5,6,8,0) 20%, rgba(5,6,8,0) 86%, #050608 100%)',
             }}
           />
           <div
             className="pointer-events-none absolute inset-0"
             style={{
-              background:
-                'linear-gradient(to right, #08090c 0%, rgba(8,9,12,0) 10%, rgba(8,9,12,0) 90%, #08090c 100%)',
+              background: showReflection
+                ? 'linear-gradient(to right, #030406 0%, rgba(3,4,6,0) 10%, rgba(3,4,6,0) 90%, #030406 100%)'
+                : 'linear-gradient(to right, #050608 0%, rgba(5,6,8,0) 10%, rgba(5,6,8,0) 90%, #050608 100%)',
             }}
           />
           {/* Subtle corner vignette to keep bottom-right studio floor spotless */}
           <div
             className="pointer-events-none absolute bottom-0 right-0 h-20 w-24"
             style={{
-              background:
-                'radial-gradient(circle at 82% 82%, #08090c 0%, #08090c 42%, rgba(8,9,12,0) 80%)',
+              background: showReflection
+                ? 'radial-gradient(circle at 82% 82%, #030406 0%, #030406 42%, rgba(3,4,6,0) 80%)'
+                : 'radial-gradient(circle at 82% 82%, #050608 0%, #050608 42%, rgba(5,6,8,0) 80%)',
             }}
           />
 
@@ -189,7 +234,11 @@ export const CarStage: React.FC<CarStageProps> = ({
               <div
                 key={i}
                 className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${
-                  blinking ? 'animate-headlight-blink' : 'transition-opacity duration-300'
+                  blinking
+                    ? 'animate-headlight-blink'
+                    : headlightIgnite
+                    ? 'animate-headlight-ignite'
+                    : 'transition-opacity duration-300'
                 }`}
                 style={{ left: `${pt.x}%`, top: `${pt.y}%` }}
               >

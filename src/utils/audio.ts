@@ -216,7 +216,21 @@ class CarAudioEngine {
     this.beatTimer = window.setInterval(triggerStep, stepMs);
   }
 
-  public playWelcomeChime(customDataUrl?: string | null, speakText?: string | null) {
+  public cancelWelcomeSpeech() {
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public playWelcomeChime(
+    customDataUrl?: string | null,
+    speakText?: string | null,
+    speechDelayMs = 420
+  ) {
     if (customDataUrl) {
       try {
         const audio = new Audio(customDataUrl);
@@ -231,6 +245,7 @@ class CarAudioEngine {
       try {
         const ctx = this.ensureContext();
         const now = ctx.currentTime;
+
         const notes = [261.63, 329.63, 392.0, 523.25];
         notes.forEach((freq, idx) => {
           const osc = ctx.createOscillator();
@@ -254,16 +269,16 @@ class CarAudioEngine {
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(speakText);
-        utter.rate = 0.96;
+        utter.rate = 0.94;
         utter.pitch = 1.0;
-        utter.volume = Math.max(0.25, this.volume);
+        utter.volume = Math.max(0.3, this.volume);
         window.setTimeout(() => {
           try {
             window.speechSynthesis.speak(utter);
           } catch {
             // ignore
           }
-        }, 420);
+        }, speechDelayMs);
       } catch {
         // ignore
       }

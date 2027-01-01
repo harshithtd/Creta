@@ -28,6 +28,8 @@ import {
   TelemetryState,
 } from './types';
 import { carAudio } from './utils/audio';
+import { openDiPlay } from './utils/carplay';
+import { openGoogleMaps } from './utils/maps';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './utils/storage';
 
 const INITIAL_TELEMETRY: TelemetryState = {
@@ -356,6 +358,14 @@ export default function App() {
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
 
+  const handleCycleTheme = useCallback(() => {
+    setSettings((prev) => {
+      const currentIdx = COLOR_THEMES.findIndex((t) => t.id === prev.themeId);
+      const nextTheme = COLOR_THEMES[(currentIdx + 1) % COLOR_THEMES.length];
+      return { ...prev, themeId: nextTheme.id };
+    });
+  }, []);
+
   const handleReplayWelcome = useCallback(() => {
     setOverlay('welcome');
     const speech = settings.welcomeSpeech
@@ -402,6 +412,8 @@ export default function App() {
         <Dock
           activeScreen={screen}
           onNavigate={setScreen}
+          onOpenGoogleMaps={() => openGoogleMaps(`${destination.name} ${destination.subtitle}`, true)}
+          onOpenCarPlay={() => openDiPlay(settings.carplayPackage)}
           daylightBoost={settings.daylightBoost}
           onToggleDaylight={() => updateSettings({ daylightBoost: !settings.daylightBoost })}
           now={now}
@@ -450,6 +462,8 @@ export default function App() {
             onNavigate={setScreen}
             onOpenWidgetsWithSlot={handleOpenWidgetsWithSlot}
             onToggleHeadlights={() => updateSettings({ headlightsOn: !settings.headlightsOn })}
+            onOpenGoogleMaps={() => openGoogleMaps(`${destination.name} ${destination.subtitle}`, true)}
+            onCycleTheme={handleCycleTheme}
           />
         )}
 
@@ -485,6 +499,7 @@ export default function App() {
         {screen === 'apps' && (
           <AppsView
             theme={activeTheme}
+            carplayPackage={settings.carplayPackage}
             onNavigate={setScreen}
             onReplayWelcome={handleReplayWelcome}
             onPlayGoodbye={handlePlayGoodbye}
@@ -562,7 +577,10 @@ export default function App() {
           settings={settings}
           car={activeCar}
           theme={activeTheme}
-          onFinish={() => setOverlay('none')}
+          onFinish={() => {
+            carAudio.cancelWelcomeSpeech();
+            setOverlay('none');
+          }}
         />
       )}
       {overlay === 'goodbye' && (

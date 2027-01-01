@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'My Car App',
           description:
             'Dark-mode automotive dashboard for Android head units with studio car showcase, live engine gauges, sport timer, and music visualizer.',
-          theme_color: '#08090c',
-          background_color: '#08090c',
+          theme_color: '#050608',
+          background_color: '#050608',
           display: 'standalone',
           orientation: 'landscape',
           start_url: '/',

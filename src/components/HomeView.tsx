@@ -8,6 +8,7 @@ import {
   Flame,
   Gauge,
   Music,
+  Palette,
   Pause,
   Play,
   SkipBack,
@@ -51,6 +52,8 @@ interface HomeViewProps {
   onNavigate: (screen: ScreenId) => void;
   onOpenWidgetsWithSlot: (slotIndex: number) => void;
   onToggleHeadlights: () => void;
+  onOpenGoogleMaps: () => void;
+  onCycleTheme: () => void;
 }
 
 function getMetricIcon(id: WidgetMetricId) {
@@ -170,6 +173,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onNavigate,
   onOpenWidgetsWithSlot,
   onToggleHeadlights,
+  onOpenGoogleMaps,
+  onCycleTheme,
 }) => {
   const holdTimer = useRef<number | null>(null);
 
@@ -190,18 +195,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const pct = track.duration > 0 ? Math.min(100, (progressSec / track.duration) * 100) : 0;
 
   return (
-    <div className="flex h-full w-full flex-col md:flex-row gap-2.5 lg:gap-3.5 p-2.5 lg:p-3.5 pb-20 sm:pb-2.5 lg:pb-3.5 overflow-y-auto md:overflow-hidden bg-[#08090c]">
+    <div className="relative flex h-full w-full flex-col md:flex-row gap-2.5 lg:gap-3.5 p-2.5 lg:p-3.5 pb-20 sm:pb-2.5 lg:pb-3.5 overflow-y-auto md:overflow-hidden bg-[#050608]">
+      {/* Subtle top-horizon ambient theme rim light */}
+      <div
+        className="pointer-events-none fixed inset-x-0 top-0 h-[38vh] opacity-60 transition-all duration-500"
+        style={{
+          background:
+            'radial-gradient(58% 72% at 42% 0%, rgba(var(--accent-rgb), 0.14) 0%, rgba(5,6,8,0) 75%)',
+        }}
+      />
+
       {/* Center Main Studio Car Stage + 4 Live Telemetry Tiles */}
       <section className="relative flex flex-1 flex-col justify-between min-w-0 min-h-[360px] md:min-h-0">
-        {/* Top Stage Bar: SPORT capsule | Car Kicker & Model Title | Right Quick Control */}
+        {/* Top Stage Bar: SPORT | Car Kicker & Model Title | Right Quick Controls */}
         <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-start gap-2 px-1 pt-0.5">
           <div className="flex items-center justify-start">
             <button
               type="button"
               onClick={() => onNavigate('sport')}
-              className="flex min-h-[40px] items-center gap-2 rounded-full border border-white/[0.12] bg-[#14171f]/90 px-3.5 text-[11px] font-semibold tracking-[0.14em] text-white transition-all hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap shrink-0"
+              className="cockpit-panel cockpit-panel-hover flex min-h-[40px] items-center gap-2 rounded-full px-3.5 text-[11px] font-semibold tracking-[0.16em] text-white focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap shrink-0"
             >
-              <Gauge className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+              <Gauge
+                className="h-3.5 w-3.5"
+                style={{
+                  color: theme.accent,
+                  filter: `drop-shadow(0 0 6px rgba(${theme.accentRgb}, 0.7))`,
+                }}
+              />
               <span>SPORT</span>
             </button>
           </div>
@@ -212,10 +232,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
             className="group flex flex-col items-center text-center focus-visible:outline-2 focus-visible:outline-white rounded-xl px-2"
             title="Open Car Library"
           >
-            <span className="text-[10px] lg:text-[11px] font-medium tracking-[0.3em] text-zinc-400 uppercase whitespace-nowrap">
+            <span
+              className="text-[10px] lg:text-[11px] font-semibold tracking-[0.34em] uppercase whitespace-nowrap transition-colors"
+              style={{ color: `rgba(${theme.accentRgb}, 0.88)` }}
+            >
               {car.kicker}
             </span>
-            <h1 className="font-display text-2xl md:text-[26px] lg:text-[32px] font-medium tracking-[0.1em] text-white leading-tight group-hover:opacity-85 transition-opacity">
+            <h1 className="font-display text-2xl md:text-[26px] lg:text-[34px] font-medium tracking-[0.12em] text-white leading-tight drop-shadow-[0_2px_18px_rgba(255,255,255,0.16)] group-hover:opacity-85 transition-opacity">
               {car.displayTitle}
             </h1>
           </button>
@@ -223,12 +246,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="flex items-center justify-end gap-1.5">
             <button
               type="button"
+              onClick={onCycleTheme}
+              title={`Theme: ${theme.name} — tap to switch`}
+              aria-label={`Switch theme (current: ${theme.name})`}
+              className="cockpit-panel cockpit-panel-hover flex h-[40px] w-[40px] items-center justify-center rounded-full text-white focus-visible:outline-2 focus-visible:outline-white shrink-0"
+            >
+              <Palette
+                className="h-4 w-4"
+                style={{
+                  color: theme.accent,
+                  filter: `drop-shadow(0 0 6px rgba(${theme.accentRgb}, 0.75))`,
+                }}
+              />
+            </button>
+            <button
+              type="button"
               onClick={onToggleHeadlights}
               title="Toggle headlights"
-              className={`hidden xl:flex min-h-[40px] items-center rounded-full border px-3 text-[10px] font-semibold tracking-[0.12em] transition-colors whitespace-nowrap ${
+              className={`hidden xl:flex min-h-[40px] items-center rounded-full border px-3 text-[10px] font-semibold tracking-[0.14em] transition-all whitespace-nowrap ${
                 settings.headlightsOn
-                  ? 'border-amber-200/40 bg-amber-100/15 text-amber-100'
-                  : 'border-white/[0.1] bg-[#14171f]/80 text-zinc-300 hover:bg-white/[0.1]'
+                  ? 'border-amber-200/50 bg-amber-100/15 text-amber-100 shadow-[0_0_16px_rgba(254,243,199,0.2)]'
+                  : 'cockpit-panel cockpit-panel-hover text-zinc-300'
               }`}
             >
               LIGHTS {settings.headlightsOn ? 'ON' : 'OFF'}
@@ -236,9 +274,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('engine')}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#14171f]/90 px-3.5 text-[11px] font-semibold tracking-[0.12em] text-white transition-all hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap"
+              className="cockpit-panel cockpit-panel-hover flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[11px] font-semibold tracking-[0.14em] text-white focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap"
             >
-              <Sliders className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+              <Sliders
+                className="h-3.5 w-3.5"
+                style={{
+                  color: theme.accent,
+                  filter: `drop-shadow(0 0 6px rgba(${theme.accentRgb}, 0.7))`,
+                }}
+              />
               <span className="hidden lg:inline">ENGINE</span>
             </button>
           </div>
@@ -263,7 +307,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           />
         </div>
 
-        {/* Bottom 4 Telemetry Tiles — single crisp row on Android head units */}
+        {/* Bottom 4 Telemetry Tiles — machined obsidian row */}
         <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-2 lg:gap-2.5 pt-0.5">
           {settings.widgets.map((metricId, idx) => {
             const Icon = getMetricIcon(metricId);
@@ -277,11 +321,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onPointerLeave={endHold}
                 onClick={() => onOpenWidgetsWithSlot(idx)}
                 title="Tap or hold to change this tile"
-                className="group flex min-h-[58px] lg:min-h-[64px] items-center gap-2.5 lg:gap-3 rounded-2xl border border-white/[0.07] bg-[#11141a]/94 px-3 lg:px-3.5 py-2.5 text-left transition-all hover:border-white/20 hover:bg-[#161a22] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-white"
+                className="cockpit-panel cockpit-panel-hover group flex min-h-[60px] lg:min-h-[66px] items-center gap-2.5 lg:gap-3 rounded-2xl px-3 lg:px-3.5 py-2.5 text-left active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-white"
               >
                 <span
-                  className="flex h-8 w-8 lg:h-9 lg:w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.04]"
-                  style={{ color: theme.accent }}
+                  className="flex h-8 w-8 lg:h-9 lg:w-9 shrink-0 items-center justify-center rounded-xl border transition-shadow"
+                  style={{
+                    color: theme.accent,
+                    backgroundColor: `rgba(${theme.accentRgb}, 0.12)`,
+                    borderColor: `rgba(${theme.accentRgb}, 0.25)`,
+                    boxShadow: `0 0 14px rgba(${theme.accentRgb}, 0.14)`,
+                  }}
                 >
                   <Icon className="h-4 w-4 lg:h-4.5 lg:w-4.5" />
                 </span>
@@ -289,7 +338,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <span className="font-display text-[17px] lg:text-[20px] font-medium leading-tight text-white tabular-nums truncate">
                     {value}
                   </span>
-                  <span className="text-[9.5px] lg:text-[10.5px] font-medium tracking-[0.14em] text-zinc-400 uppercase truncate">
+                  <span className="text-[9.5px] lg:text-[10.5px] font-semibold tracking-[0.16em] text-zinc-400 uppercase truncate">
                     {label}
                   </span>
                 </span>
@@ -299,50 +348,59 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Right Split Column: Map Card + Music Player Card (matches screenshot ~30% width) */}
-      <aside className="flex w-full md:w-[270px] lg:w-[320px] xl:w-[356px] shrink-0 flex-col gap-2.5 lg:gap-3.5">
-        {/* Top Map Card */}
+      {/* Right Split Column: Map Card + Music Player Card */}
+      <aside className="relative z-10 flex w-full md:w-[270px] lg:w-[320px] xl:w-[356px] shrink-0 flex-col gap-2.5 lg:gap-3.5">
+        {/* Top Map Card — launches Google Maps directly on tap */}
         <button
           type="button"
-          onClick={() => onNavigate('navigation')}
-          className="group relative flex flex-1 min-h-[175px] md:min-h-0 flex-col overflow-hidden rounded-2xl lg:rounded-3xl border border-white/[0.08] bg-[#12151b] text-left transition-all hover:border-white/20 focus-visible:outline-2 focus-visible:outline-white"
+          onClick={onOpenGoogleMaps}
+          aria-label="Open Google Maps"
+          className="cockpit-panel cockpit-panel-hover group relative flex flex-1 min-h-[175px] md:min-h-0 flex-col overflow-hidden rounded-2xl lg:rounded-3xl text-left focus-visible:outline-2 focus-visible:outline-white"
         >
           <div className="relative flex-1 w-full overflow-hidden">
             <MiniMap destination={destination} accent={theme.accent} compact />
-            <div className="absolute left-2.5 top-2.5 flex items-center gap-2 rounded-xl bg-[#0b0d12]/88 px-3 py-2 backdrop-blur-md border border-white/[0.08]">
-              <Compass className="h-4 w-4 shrink-0" style={{ color: theme.accent }} />
+            <div className="absolute left-2.5 top-2.5 flex items-center gap-2 rounded-xl bg-[#07090d]/90 px-3 py-2 backdrop-blur-md border border-white/[0.1] shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+              <Compass
+                className="h-4 w-4 shrink-0"
+                style={{
+                  color: theme.accent,
+                  filter: `drop-shadow(0 0 6px rgba(${theme.accentRgb}, 0.7))`,
+                }}
+              />
               <div className="flex flex-col leading-tight">
                 <span className="text-[10px] text-zinc-400">Tap to open</span>
                 <span className="text-xs lg:text-[13px] font-semibold text-white">
-                  {destination.name}
+                  Google Maps
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/[0.06] bg-[#11141a] px-3.5 py-2.5">
+          <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#0a0d12]/95 px-3.5 py-2.5">
             <span className="flex items-center gap-2 text-[11px] lg:text-xs font-medium text-zinc-200">
               <Compass className="h-3.5 w-3.5 text-zinc-400" />
-              Maps · Navigation
+              Location · Google Maps
             </span>
             <span className="font-mono-num text-[11px] text-zinc-400">
-              {destination.etaMin} min
+              Open
             </span>
           </div>
         </button>
 
         {/* Bottom Music Player Card */}
-        <div className="flex flex-col justify-between gap-3 rounded-2xl lg:rounded-3xl border border-white/[0.08] bg-[#11141a] p-3.5 lg:p-4">
+        <div className="cockpit-panel flex flex-col justify-between gap-3 rounded-2xl lg:rounded-3xl p-3.5 lg:p-4">
           <button
             type="button"
             onClick={() => onNavigate('music')}
             className="flex items-center gap-3 rounded-xl text-left transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-white"
           >
             <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
               style={{
-                backgroundColor: `rgba(${theme.accentRgb}, 0.18)`,
+                backgroundColor: `rgba(${theme.accentRgb}, 0.16)`,
+                borderColor: `rgba(${theme.accentRgb}, 0.28)`,
                 color: theme.accent,
+                boxShadow: `0 0 18px rgba(${theme.accentRgb}, 0.2)`,
               }}
             >
               <Music className="h-5 w-5" />

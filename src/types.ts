@@ -209,6 +209,7 @@ export interface AppSettings {
   bests: PersonalBests;
   warningChime: boolean;
   warnings: WarningRule[];
+  carplayPackage: string;
 }
 
 export interface NavDestination {

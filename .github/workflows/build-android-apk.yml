@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -92,6 +92,18 @@ jobs:
                       el = ET.SubElement(root, 'uses-permission')
                       el.set(f'{ns}name', perm)
 
+              queries = root.find('queries')
+              if queries is None:
+                  queries = ET.SubElement(root, 'queries')
+              existing_pkgs = {
+                  el.get(f'{ns}name')
+                  for el in queries.findall('package')
+              }
+              for pkg in ['com.shihab.diplay', 'com.google.android.apps.maps']:
+                  if pkg not in existing_pkgs:
+                      el = ET.SubElement(queries, 'package')
+                      el.set(f'{ns}name', pkg)
+
               tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
 
           src_512 = 'public/pwa-512x512.png'
@@ -113,7 +125,7 @@ jobs:
               if os.path.exists(bg_xml):
                   with open(bg_xml, 'r', encoding='utf-8') as f:
                       content = f.read()
-                  content = re.sub(r'#[0-9a-fA-F]{6,8}', '#08090c', content)
+                  content = re.sub(r'#[0-9a-fA-F]{6,8}', '#050608', content)
                   with open(bg_xml, 'w', encoding='utf-8') as f:
                       f.write(content)
           print('Android manifest and icons configured successfully.')
@@ -136,3 +148,13 @@ jobs:
           name: MyCarApp-Android-APK
           path: MyCarApp-debug.apk
           retention-days: 30
+
+      - name: Publish direct APK download to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: My Car App (Android APK)
+          body: |
+            Tap **MyCarApp-debug.apk** below to download the Android head-unit APK directly (no ZIP extraction needed).
+          files: MyCarApp-debug.apk
+          make_latest: 'true'

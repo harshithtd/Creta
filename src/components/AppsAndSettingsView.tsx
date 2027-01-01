@@ -4,6 +4,7 @@ import {
   CarFront,
   ChevronLeft,
   Compass,
+  ExternalLink,
   Gauge,
   LayoutGrid,
   Moon,
@@ -13,6 +14,7 @@ import {
   Play,
   RotateCcw,
   Settings,
+  Smartphone,
   Sparkles,
   Upload,
 } from 'lucide-react';
@@ -25,9 +27,12 @@ import {
   DriveMode,
   ScreenId,
 } from '../types';
+import { DIPLAY_DOWNLOAD_URL, openDiPlay } from '../utils/carplay';
+import { openGoogleMaps } from '../utils/maps';
 
 interface AppsViewProps {
   theme: ColorTheme;
+  carplayPackage: string;
   onNavigate: (screen: ScreenId) => void;
   onReplayWelcome: () => void;
   onPlayGoodbye: () => void;
@@ -36,6 +41,7 @@ interface AppsViewProps {
 
 export const AppsView: React.FC<AppsViewProps> = ({
   theme,
+  carplayPackage,
   onNavigate,
   onReplayWelcome,
   onPlayGoodbye,
@@ -47,12 +53,13 @@ export const AppsView: React.FC<AppsViewProps> = ({
     icon: React.ComponentType<{ className?: string }>;
     action: () => void;
   }> = [
+    { title: 'CarPlay (DiPlay)', subtitle: 'Launch DiPlay receiver', icon: Smartphone, action: () => openDiPlay(carplayPackage) },
     { title: 'Sport', subtitle: 'Speed & 0-100 timer', icon: Gauge, action: () => onNavigate('sport') },
     { title: 'Engine', subtitle: 'OBD gauges & codes', icon: Activity, action: () => onNavigate('engine') },
     { title: 'Music', subtitle: '3D wave visualizer', icon: Music, action: () => onNavigate('music') },
     { title: 'Car Library', subtitle: 'Models, paint & plate', icon: CarFront, action: () => onNavigate('car-library') },
     { title: 'Home Widgets', subtitle: 'Configure 4 tiles', icon: LayoutGrid, action: () => onNavigate('widgets') },
-    { title: 'Navigation', subtitle: 'Full dark map', icon: Compass, action: () => onNavigate('navigation') },
+    { title: 'Google Maps', subtitle: 'Open Maps app directly', icon: Compass, action: () => openGoogleMaps() },
     { title: 'Phone', subtitle: 'Dialer & favorites', icon: Phone, action: () => onNavigate('phone') },
     { title: 'Themes', subtitle: '7 dashboard colours', icon: Palette, action: () => onNavigate('settings') },
     { title: 'Welcome', subtitle: 'Replay startup glow', icon: Sparkles, action: onReplayWelcome },
@@ -180,26 +187,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-6">
-        {/* Android Head Unit Install */}
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/[0.08] bg-[#11141a] p-5">
-          <div>
-            <h2 className="font-display text-base font-semibold text-white">
-              Install on Android head unit
-            </h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Save My Car App to your car screen so it opens full-screen and works offline.
-            </p>
+        {/* Android Head Unit Install & Car Launcher Setup */}
+        <section className="flex flex-col gap-3 rounded-3xl border border-white/[0.08] bg-[#11141a] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-base font-semibold text-white">
+                Android car launcher &amp; install
+              </h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                On your Android head unit APK, go to <strong>Settings → Apps → Default apps → Home app → My Car App</strong> to launch automatically when the car starts.
+              </p>
+            </div>
+            <PWAInstallButton compact />
           </div>
-          <PWAInstallButton compact />
+          <p className="text-xs text-zinc-500 border-t border-white/[0.06] pt-2.5">
+            Tapping the Location card on the home screen or Navigation in the dock opens Google Maps directly.
+          </p>
+        </section>
+
+        {/* CarPlay Receiver Link (DiPlay) */}
+        <section className="cockpit-panel rounded-3xl p-5 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/12 text-emerald-400">
+                <Smartphone className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="font-display text-base font-semibold text-white">
+                  CarPlay link (DiPlay)
+                </h2>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  One-tap launch from the dock or Apps straight into your DiPlay CarPlay receiver APK.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openDiPlay(settings.carplayPackage)}
+                className="flex min-h-[42px] items-center gap-1.5 rounded-full bg-emerald-500 px-4 text-xs font-semibold text-[#050608] hover:bg-emerald-400 transition-colors"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>Open DiPlay</span>
+              </button>
+              <a
+                href={DIPLAY_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/[0.14] px-4 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Download DiPlay APK</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="border-t border-white/[0.06] pt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <label
+              htmlFor="carplay-pkg"
+              className="text-xs font-medium text-zinc-400 shrink-0"
+            >
+              Android package ID
+            </label>
+            <input
+              id="carplay-pkg"
+              type="text"
+              value={settings.carplayPackage}
+              onChange={(e) => onUpdateSettings({ carplayPackage: e.target.value })}
+              className="h-10 flex-1 rounded-xl border border-white/[0.12] bg-[#0b0d12] px-3.5 text-xs font-mono-num text-zinc-100 focus:outline-none focus:border-emerald-400/50"
+              placeholder="com.shihab.diplay"
+            />
+          </div>
         </section>
 
         {/* Colour Themes */}
-        <section className="rounded-3xl border border-white/[0.08] bg-[#11141a] p-5">
-          <h2 className="font-display text-base font-semibold text-white">Colour theme</h2>
+        <section className="cockpit-panel rounded-3xl p-5">
+          <h2 className="font-display text-base font-semibold text-white">Dark theme</h2>
           <p className="text-xs text-zinc-400 mt-0.5 mb-4">
-            Match your paint or your dashboard lights. Updates icons, sliders, map route, and dials.
+            Transforms the car studio aura, dock, sliders, map route, music waves, and gauges.
           </p>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
             {COLOR_THEMES.map((t) => {
               const active = settings.themeId === t.id;
               return (
@@ -207,17 +274,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => onUpdateSettings({ themeId: t.id })}
-                  className={`flex min-h-[46px] items-center gap-2.5 rounded-full border px-4 text-sm font-medium transition-all ${
-                    active
-                      ? 'border-white bg-white/12 text-white'
-                      : 'border-white/[0.1] bg-[#0b0d12] text-zinc-300 hover:border-white/30'
-                  }`}
+                  className="flex min-h-[66px] items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all hover:scale-[1.015]"
+                  style={{
+                    background: active
+                      ? `linear-gradient(135deg, rgba(${t.accentRgb}, 0.16) 0%, rgba(10,12,16,0.95) 100%)`
+                      : 'rgba(9,11,15,0.92)',
+                    borderColor: active ? t.accent : 'rgba(255,255,255,0.08)',
+                    boxShadow: active ? `0 0 20px rgba(${t.accentRgb}, 0.22)` : 'none',
+                  }}
                 >
                   <span
-                    className="h-3.5 w-3.5 rounded-full"
-                    style={{ backgroundColor: t.accent }}
+                    className="h-4.5 w-4.5 shrink-0 rounded-full ring-2 ring-white/15"
+                    style={{
+                      backgroundColor: t.accent,
+                      boxShadow: `0 0 12px rgba(${t.accentRgb}, 0.65)`,
+                    }}
                   />
-                  <span>{t.name}</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-white truncate">{t.name}</div>
+                    <div className="text-[10px] text-zinc-400 truncate">{t.description}</div>
+                  </div>
                 </button>
               );
             })}
