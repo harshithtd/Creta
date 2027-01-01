@@ -77,6 +77,18 @@ export function loadSettings(): AppSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      driverName: typeof parsed.driverName === 'string' ? parsed.driverName : DEFAULT_SETTINGS.driverName,
+      welcomeTitle: typeof parsed.welcomeTitle === 'string' ? parsed.welcomeTitle : DEFAULT_SETTINGS.welcomeTitle,
+      carplayPackage:
+        typeof parsed.carplayPackage === 'string' && parsed.carplayPackage.trim()
+          ? parsed.carplayPackage
+          : DEFAULT_SETTINGS.carplayPackage,
+      androidAutoPackage:
+        typeof parsed.androidAutoPackage === 'string' && parsed.androidAutoPackage.trim()
+          ? parsed.androidAutoPackage
+          : DEFAULT_SETTINGS.androidAutoPackage,
+      defaultPhoneLink:
+        parsed.defaultPhoneLink === 'android-auto' ? 'android-auto' : 'carplay',
       customWelcomeAudio: parsed.customWelcomeAudio || DEFAULT_SETTINGS.customWelcomeAudio,
       customWelcomeAudioName: parsed.customWelcomeAudio
         ? parsed.customWelcomeAudioName ?? DEFAULT_SETTINGS.customWelcomeAudioName

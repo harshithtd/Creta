@@ -13,19 +13,22 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CarMediaPlugin.class);
         super.onCreate(savedInstanceState);
 
-        java.util.List<String> perms = new java.util.ArrayList<>();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-                    != PackageManager.PERMISSION_GRANTED) {
-                perms.add(Manifest.permission.BLUETOOTH_CONNECT);
+        try {
+            java.util.List<String> perms = new java.util.ArrayList<>();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    perms.add(Manifest.permission.BLUETOOTH_CONNECT);
+                }
             }
-        }
-        if (checkSelfPermission(Manifest.permission.CALL_PHONE)
-                != PackageManager.PERMISSION_GRANTED) {
-            perms.add(Manifest.permission.CALL_PHONE);
-        }
-        if (!perms.isEmpty()) {
-            requestPermissions(perms.toArray(new String[0]), 1001);
+            if (checkSelfPermission(Manifest.permission.CALL_PHONE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.CALL_PHONE);
+            }
+            if (!perms.isEmpty()) {
+                requestPermissions(perms.toArray(new String[0]), 1001);
+            }
+        } catch (Exception ignored) {
         }
     }
 

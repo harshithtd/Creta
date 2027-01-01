@@ -41,7 +41,6 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
   useEffect(() => {
     const vid = videoRef.current;
     if (vid) {
-      vid.currentTime = 0;
       void vid.play().catch(() => {
         // Fallback if autoplay is blocked on some browsers
       });
@@ -84,8 +83,8 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
   };
 
   const greetingLine =
-    settings.welcomeTitle.trim() ||
-    `Welcome back, ${settings.driverName.trim() || 'Driver'}`;
+    (typeof settings.welcomeTitle === 'string' ? settings.welcomeTitle.trim() : '') ||
+    `Welcome back, ${(typeof settings.driverName === 'string' ? settings.driverName.trim() : '') || 'Driver'}`;
 
   const showBeam = phase === 'beam' || phase === 'reveal' || phase === 'subtitle';
   const showTitle = phase === 'reveal' || phase === 'subtitle';

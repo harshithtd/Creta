@@ -48,10 +48,12 @@ jobs:
       - name: Build web app
         run: npm run build
 
-      - name: Clean unused screenshots and service worker for APK
+      - name: Clean unused screenshots, old videos, and service worker for APK
         run: |
           if [ -d "dist/assets/aistudio" ]; then
             find dist/assets/aistudio -type f -name 'Screenshot_*.jpg' -delete
+            rm -f dist/assets/aistudio/gemini_generated_video_d8e4cb6b_3b2b6bb2.mp4
+            rm -f dist/assets/aistudio/honda_airlines_e0ed6ace.mp4
           fi
           rm -f dist/sw.js dist/workbox-*.js
 
