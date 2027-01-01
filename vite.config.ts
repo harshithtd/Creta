@@ -85,7 +85,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/assets\/.*\.(png|jpg|jpeg|svg|webp)$/i,
+              urlPattern: /\/assets\/.*\.(png|jpg|jpeg|svg|webp|mp3|mp4)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'car-assets-cache',

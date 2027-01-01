@@ -1,74 +1,125 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pencil } from 'lucide-react';
 import { AppSettings, CarModel, ColorTheme, TelemetryState } from '../types';
 import { CarStage } from './CarStage';
+
+const WELCOME_VIDEO_SRC = '/assets/aistudio/gemini_generated_video_d8e4cb6b_6d1e6a94.mp4';
 
 interface WelcomeOverlayProps {
   settings: AppSettings;
   car: CarModel;
   theme: ColorTheme;
   onFinish: () => void;
+  onEditName?: () => void;
+}
+
+function getTimeOfDayGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'GOOD MORNING';
+  if (hour < 17) return 'GOOD AFTERNOON';
+  return 'GOOD EVENING';
 }
 
 export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
   settings,
-  car,
+  car: _car,
   theme,
   onFinish,
+  onEditName,
 }) => {
-  const [stage, setStage] = useState<'badge' | 'car'>('badge');
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const finishedRef = useRef(false);
+  const [phase, setPhase] = useState<'logo' | 'beam' | 'reveal' | 'subtitle' | 'exit'>('logo');
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  const finishOnce = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onFinish();
+  };
 
   useEffect(() => {
-    const t1 = window.setTimeout(() => setStage('car'), 1000);
-    const t2 = window.setTimeout(() => onFinish(), 4800);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-  }, [onFinish]);
+    const vid = videoRef.current;
+    if (vid) {
+      vid.currentTime = 0;
+      void vid.play().catch(() => {
+        // Fallback if autoplay is blocked on some browsers
+      });
+    }
 
-  const badgeLabel =
-    settings.badgeStyle === 'initial'
-      ? (settings.driverName || 'D').charAt(0).toUpperCase()
-      : settings.badgeStyle;
+    // Safety fallback timer so the user is never stuck on the welcome screen
+    const fallbackTimer = window.setTimeout(() => {
+      setPhase('exit');
+      window.setTimeout(finishOnce, 450);
+    }, 9000);
+
+    return () => {
+      window.clearTimeout(fallbackTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleTimeUpdate = () => {
+    const vid = videoRef.current;
+    if (!vid || finishedRef.current) return;
+    const t = vid.currentTime;
+    const dur = vid.duration && Number.isFinite(vid.duration) ? vid.duration : 6.8;
+
+    if (dur - t <= 0.45) {
+      setPhase('exit');
+    } else if (t >= 4.2) {
+      setPhase('subtitle');
+    } else if (t >= 3.4) {
+      setPhase('reveal');
+    } else if (t >= 2.4) {
+      setPhase('beam');
+    } else {
+      setPhase('logo');
+    }
+  };
+
+  const handleVideoEnded = () => {
+    setPhase('exit');
+    window.setTimeout(finishOnce, 320);
+  };
+
+  const greetingLine =
+    settings.welcomeTitle.trim() ||
+    `Welcome back, ${settings.driverName.trim() || 'Driver'}`;
+
+  const showBeam = phase === 'beam' || phase === 'reveal' || phase === 'subtitle';
+  const showTitle = phase === 'reveal' || phase === 'subtitle';
+  const showSubtitle = phase === 'subtitle';
 
   return (
     <div
-      onClick={onFinish}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#050608] p-6 cursor-pointer overflow-hidden"
+      onClick={finishOnce}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#000000] cursor-pointer overflow-hidden transition-opacity duration-500 ${
+        phase === 'exit' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
     >
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(55% 45% at 50% 50%, rgba(var(--accent-rgb), 0.14) 0%, transparent 72%)',
-        }}
-      />
-      {stage === 'badge' ? (
-        <div className="relative z-10 flex flex-col items-center gap-6 animate-fade-in">
-          <div
-            className="flex h-28 w-28 items-center justify-center rounded-full border border-white/25 bg-gradient-to-b from-zinc-700/40 via-zinc-900 to-black"
-            style={{ boxShadow: `0 0 65px rgba(${theme.accentRgb}, 0.25)` }}
-          >
-            <span className="font-display text-3xl font-semibold tracking-[0.14em] text-zinc-100 uppercase">
-              {badgeLabel.length > 1 ? badgeLabel.slice(0, 1) : badgeLabel}
-            </span>
-          </div>
-          {badgeLabel.length > 1 && (
-            <span className="font-display text-sm tracking-[0.38em] text-zinc-300 uppercase">
-              {badgeLabel}
-            </span>
-          )}
-          <div
-            className="h-[2px] w-72 sm:w-96 origin-center animate-beam-expand"
-            style={{
-              background: `linear-gradient(to right, transparent, ${theme.accent}, #ffffff, ${theme.accent}, transparent)`,
-            }}
-          />
-        </div>
+      {/* Full-bleed startup animation video */}
+      {!videoFailed ? (
+        <video
+          ref={videoRef}
+          src={WELCOME_VIDEO_SRC}
+          muted
+          autoPlay
+          playsInline
+          preload="auto"
+          onTimeUpdate={handleTimeUpdate}
+          onEnded={handleVideoEnded}
+          onError={() => {
+            setVideoFailed(true);
+            setPhase('subtitle');
+            window.setTimeout(finishOnce, 3600);
+          }}
+          className="h-full w-full object-contain sm:object-cover bg-black select-none"
+        />
       ) : (
-        <div className="relative z-10 flex w-full max-w-5xl flex-col items-center animate-welcome-rise">
+        <div className="flex h-full w-full items-center justify-center p-6 bg-[#050608]">
           <CarStage
-            car={car}
+            car={_car}
             paintId={settings.paintId}
             rimId={settings.rimId}
             plateStyle={settings.plateStyle}
@@ -76,16 +127,67 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
             customPhoto={settings.customCarPhoto}
             customHeadlights={settings.customHeadlights}
             headlightsOn
-            className="max-h-[62vh]"
+            showReflection
+            className="max-h-[60vh]"
           />
-          <p className="mt-2 font-display text-2xl sm:text-4xl font-normal tracking-wide text-white text-center">
-            Welcome back, {settings.driverName || 'Driver'}
-          </p>
-          <p className="mt-2 text-[11px] font-medium tracking-[0.26em] text-zinc-400 uppercase text-center">
-            {car.brand} {car.model} · Tap anywhere to enter
-          </p>
         </div>
       )}
+
+      {/* Subtle bottom vignette so animated greeting text stays crisp over video */}
+      <div
+        className={`pointer-events-none absolute inset-x-0 bottom-0 h-[38%] transition-opacity duration-700 ${
+          showBeam ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{
+          background:
+            'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.68) 48%, transparent 100%)',
+        }}
+      />
+
+      {onEditName && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEditName();
+          }}
+          className="absolute top-5 right-5 z-20 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3.5 py-2 text-[11px] font-medium text-zinc-200 backdrop-blur-md hover:border-white/35 hover:text-white transition-colors"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          <span>Edit name</span>
+        </button>
+      )}
+
+      {/* Video-synchronized animated greeting overlay */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-[8vh] sm:bottom-[9vh] z-10 flex flex-col items-center px-6 text-center">
+        <div
+          className="mb-4 h-[1.5px] w-48 sm:w-72 origin-center transition-all duration-700 ease-out"
+          style={{
+            background: `linear-gradient(to right, transparent, ${theme.accent}, #fde68a, ${theme.accent}, transparent)`,
+            transform: showBeam ? 'scaleX(1)' : 'scaleX(0)',
+            opacity: showBeam ? 0.9 : 0,
+            boxShadow: `0 0 18px rgba(${theme.accentRgb}, 0.55)`,
+          }}
+        />
+        <p
+          className={`font-display text-2xl sm:text-4xl font-normal text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)] transition-all duration-700 ease-out ${
+            showTitle
+              ? 'opacity-100 translate-y-0 tracking-[0.04em] blur-0'
+              : 'opacity-0 translate-y-5 tracking-[0.18em] blur-[4px]'
+          }`}
+        >
+          {greetingLine}
+        </p>
+        <p
+          className={`mt-2.5 text-[11px] font-medium uppercase text-zinc-300/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] transition-all duration-700 delay-150 ease-out ${
+            showSubtitle
+              ? 'opacity-100 translate-y-0 tracking-[0.28em]'
+              : 'opacity-0 translate-y-3 tracking-[0.38em]'
+          }`}
+        >
+          {getTimeOfDayGreeting()} · ALL SYSTEMS READY
+        </p>
+      </div>
     </div>
   );
 };

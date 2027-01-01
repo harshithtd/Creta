@@ -1,27 +1,29 @@
 import { DEFAULT_WARNINGS } from '../data/catalog';
 import { AppSettings } from '../types';
 
-const STORAGE_KEY = 'my_car_app_settings_v2';
+const STORAGE_KEY = 'my_car_app_settings_v3';
+const LEGACY_STORAGE_KEY = 'my_car_app_settings_v2';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   driverName: 'Driver',
-  badgeStyle: 'Hyundai',
+  welcomeTitle: '',
+  badgeStyle: 'Toyota',
   themeId: 'blue',
-  carId: 'hyundai-creta',
+  carId: 'toyota-fortuner-d4d',
   paintId: 'original',
   rimId: 'silver',
   plateStyle: 'none',
   plateText: 'MYC 2026',
   customCarPhoto: null,
   customHeadlights: [
-    { x: 26.8, y: 50.8 },
-    { x: 42.2, y: 50.8 },
+    { x: 20.0, y: 49.0 },
+    { x: 39.2, y: 49.8 },
   ],
   welcomeEnabled: true,
   welcomeSpeech: false,
   goodbyeEnabled: true,
-  customWelcomeAudio: null,
-  customWelcomeAudioName: null,
+  customWelcomeAudio: '/assets/aistudio/harshith_airlines_f78956d7.mp3',
+  customWelcomeAudioName: 'harshith_airlines.mp3',
   headlightsOn: false,
   daylightBoost: false,
   unitsSpeed: 'kmh',
@@ -37,16 +39,48 @@ export const DEFAULT_SETTINGS: AppSettings = {
   warningChime: true,
   warnings: DEFAULT_WARNINGS,
   carplayPackage: 'com.shihab.diplay',
+  androidAutoPackage: 'com.google.android.projection.gearhead',
+  defaultPhoneLink: 'carplay',
+  btAutoPlay: true,
 };
 
 export function loadSettings(): AppSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
+    if (!raw) {
+      // One-time smooth migration from v2: preserve user preferences while switching startup car/badge to Toyota Fortuner
+      const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw) as Partial<AppSettings>;
+        const migrated: AppSettings = {
+          ...DEFAULT_SETTINGS,
+          ...legacy,
+          badgeStyle: 'Toyota',
+          carId: 'toyota-fortuner-d4d',
+          customHeadlights: DEFAULT_SETTINGS.customHeadlights,
+          bests: {
+            ...DEFAULT_SETTINGS.bests,
+            ...(legacy.bests ?? {}),
+          },
+          warnings: Array.isArray(legacy.warnings) ? legacy.warnings : DEFAULT_WARNINGS,
+          widgets:
+            Array.isArray(legacy.widgets) && legacy.widgets.length === 4
+              ? (legacy.widgets as AppSettings['widgets'])
+              : DEFAULT_SETTINGS.widgets,
+        };
+        saveSettings(migrated);
+        return migrated;
+      }
+      return DEFAULT_SETTINGS;
+    }
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      customWelcomeAudio: parsed.customWelcomeAudio || DEFAULT_SETTINGS.customWelcomeAudio,
+      customWelcomeAudioName: parsed.customWelcomeAudio
+        ? parsed.customWelcomeAudioName ?? DEFAULT_SETTINGS.customWelcomeAudioName
+        : DEFAULT_SETTINGS.customWelcomeAudioName,
       bests: {
         ...DEFAULT_SETTINGS.bests,
         ...(parsed.bests ?? {}),

@@ -82,11 +82,11 @@ export const MiniMap: React.FC<MiniMapProps> = ({
 
         {/* Subtle road name labels */}
         <g fill="#5b6475" fontSize={compact ? '4.1' : '3.2'} fontFamily="Manrope, sans-serif">
-          <text x="58" y="21">Parkway North</text>
-          <text x="8" y="54">Central Park</text>
-          <text x="42" y="76">Mall Road</text>
-          {!compact && <text x="64" y="68">Canal Bridge</text>}
-          {!compact && <text x="12" y="16">West Blvd</text>}
+          <text x="56" y="21">Indiranagar</text>
+          <text x="6" y="54">Cubbon Park</text>
+          <text x="46" y="76">MG Road</text>
+          {!compact && <text x="64" y="68">Silk Board</text>}
+          {!compact && <text x="10" y="16">Outer Ring Rd</text>}
         </g>
 
         {/* Route polyline glow + solid line */}

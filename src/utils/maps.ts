@@ -18,9 +18,9 @@ export function getGoogleMapsUrl(query?: string, navigate = false): string {
     if (trimmed) {
       return navigate
         ? `google.navigation:q=${encodeURIComponent(trimmed)}`
-        : `geo:0,0?q=${encodeURIComponent(trimmed)}`;
+        : `geo:12.9716,77.5946?q=${encodeURIComponent(trimmed)}`;
     }
-    return 'geo:0,0';
+    return 'geo:12.9716,77.5946?q=Bengaluru';
   }
 
   if (trimmed) {
@@ -29,7 +29,7 @@ export function getGoogleMapsUrl(query?: string, navigate = false): string {
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(trimmed)}`;
   }
 
-  return 'https://www.google.com/maps';
+  return 'https://www.google.com/maps/@12.9716,77.5946,13z';
 }
 
 export function openGoogleMaps(query?: string, navigate = false): void {

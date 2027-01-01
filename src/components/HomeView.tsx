@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import {
   BatteryCharging,
+  Bluetooth,
   Calendar,
   Clock,
   Compass,
@@ -14,6 +15,7 @@ import {
   SkipBack,
   SkipForward,
   Sliders,
+  Smartphone,
   Thermometer,
   Volume2,
   Wind,
@@ -42,6 +44,9 @@ interface HomeViewProps {
   destination: NavDestination;
   track: MusicTrack;
   isPlaying: boolean;
+  btActive?: boolean;
+  sourceType?: 'carplay' | 'bluetooth' | 'media' | 'none';
+  btDeviceName?: string;
   progressSec: number;
   volume: number;
   onTogglePlay: () => void;
@@ -163,6 +168,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   destination,
   track,
   isPlaying,
+  btActive = false,
+  sourceType = 'none',
+  btDeviceName = '',
   progressSec,
   volume,
   onTogglePlay,
@@ -397,20 +405,52 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
               style={{
-                backgroundColor: `rgba(${theme.accentRgb}, 0.16)`,
-                borderColor: `rgba(${theme.accentRgb}, 0.28)`,
-                color: theme.accent,
-                boxShadow: `0 0 18px rgba(${theme.accentRgb}, 0.2)`,
+                backgroundColor:
+                  sourceType === 'carplay'
+                    ? 'rgba(16, 185, 129, 0.16)'
+                    : btActive
+                    ? 'rgba(56, 189, 248, 0.16)'
+                    : `rgba(${theme.accentRgb}, 0.16)`,
+                borderColor:
+                  sourceType === 'carplay'
+                    ? 'rgba(16, 185, 129, 0.35)'
+                    : btActive
+                    ? 'rgba(56, 189, 248, 0.35)'
+                    : `rgba(${theme.accentRgb}, 0.28)`,
+                color:
+                  sourceType === 'carplay'
+                    ? '#34d399'
+                    : btActive
+                    ? '#38bdf8'
+                    : theme.accent,
+                boxShadow:
+                  sourceType === 'carplay'
+                    ? '0 0 18px rgba(16, 185, 129, 0.26)'
+                    : btActive
+                    ? '0 0 18px rgba(56, 189, 248, 0.24)'
+                    : `0 0 18px rgba(${theme.accentRgb}, 0.2)`,
               }}
             >
-              <Music className="h-5 w-5" />
+              {sourceType === 'carplay' ? (
+                <Smartphone className="h-5 w-5" />
+              ) : btActive ? (
+                <Bluetooth className="h-5 w-5" />
+              ) : (
+                <Music className="h-5 w-5" />
+              )}
             </div>
             <div className="flex flex-col min-w-0 flex-1">
               <span className="font-display text-sm lg:text-[15px] font-semibold text-white truncate">
-                {isPlaying ? track.title : 'Nothing playing'}
+                {btActive || isPlaying ? track.title : 'Nothing playing'}
               </span>
               <span className="text-[11px] text-zinc-400 truncate">
-                {isPlaying ? track.artist : 'Tap to open Music'}
+                {sourceType === 'carplay'
+                  ? track.artist || 'CarPlay (DiPlay)'
+                  : btActive
+                  ? track.artist || (btDeviceName ? `Bluetooth · ${btDeviceName}` : 'Bluetooth Music')
+                  : isPlaying
+                  ? track.artist
+                  : 'Tap to open Music'}
               </span>
             </div>
           </button>

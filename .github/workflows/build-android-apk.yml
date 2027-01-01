@@ -82,15 +82,60 @@ jobs:
                   app.set(f'{ns}usesCleartextTraffic', 'true')
                   for act in app.findall('activity'):
                       act.set(f'{ns}screenOrientation', 'sensorLandscape')
+                      name = act.get(f'{ns}name', '')
+                      if name.endswith('MainActivity'):
+                          act.set(f'{ns}launchMode', 'singleTask')
+                          act.set(f'{ns}clearTaskOnLaunch', 'true')
+                          act.set(f'{ns}stateNotNeeded', 'true')
+                          has_home = any(
+                              any(
+                                  c.get(f'{ns}name') == 'android.intent.category.HOME'
+                                  for c in flt.findall('category')
+                              )
+                              for flt in act.findall('intent-filter')
+                          )
+                          if not has_home:
+                              home_flt = ET.SubElement(act, 'intent-filter')
+                              home_act = ET.SubElement(home_flt, 'action')
+                              home_act.set(f'{ns}name', 'android.intent.action.MAIN')
+                              home_cat = ET.SubElement(home_flt, 'category')
+                              home_cat.set(f'{ns}name', 'android.intent.category.HOME')
+                              def_cat = ET.SubElement(home_flt, 'category')
+                              def_cat.set(f'{ns}name', 'android.intent.category.DEFAULT')
 
               existing = {
                   el.get(f'{ns}name')
                   for el in root.findall('uses-permission')
               }
-              for perm in ['android.permission.INTERNET', 'android.permission.RECORD_AUDIO']:
+              for perm in [
+                  'android.permission.INTERNET',
+                  'android.permission.RECORD_AUDIO',
+                  'android.permission.BLUETOOTH',
+                  'android.permission.BLUETOOTH_CONNECT',
+                  'android.permission.MODIFY_AUDIO_SETTINGS',
+                  'android.permission.QUERY_ALL_PACKAGES',
+                  'android.permission.CALL_PHONE',
+              ]:
                   if perm not in existing:
                       el = ET.SubElement(root, 'uses-permission')
                       el.set(f'{ns}name', perm)
+                      if perm == 'android.permission.BLUETOOTH':
+                          el.set(f'{ns}maxSdkVersion', '30')
+
+              if app is not None:
+                  existing_services = {
+                      el.get(f'{ns}name')
+                      for el in app.findall('service')
+                  }
+                  if '.CarMediaListenerService' not in existing_services:
+                      svc = ET.SubElement(app, 'service')
+                      svc.set(f'{ns}name', '.CarMediaListenerService')
+                      svc.set(f'{ns}label', 'My Car App Media Sync')
+                      svc.set(f'{ns}exported', 'true')
+                      svc.set(f'{ns}permission', 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE')
+                      flt = ET.SubElement(svc, 'intent-filter')
+                      act = ET.SubElement(flt, 'action')
+                      act.set(f'{ns}name', 'android.service.notification.NotificationListenerService')
 
               queries = root.find('queries')
               if queries is None:
@@ -99,12 +144,51 @@ jobs:
                   el.get(f'{ns}name')
                   for el in queries.findall('package')
               }
-              for pkg in ['com.shihab.diplay', 'com.google.android.apps.maps']:
+              for pkg in [
+                  'com.shihab.diplay',
+                  'com.google.android.apps.maps',
+                  'com.google.android.projection.gearhead',
+                  'gb.xxy.hr',
+                  'com.zjinnova.zlink',
+                  'cn.manstep.phonemirrorBox',
+                  'net.easyconn',
+                  'com.tlink.app',
+              ]:
                   if pkg not in existing_pkgs:
                       el = ET.SubElement(queries, 'package')
                       el.set(f'{ns}name', pkg)
+              has_launcher_query = any(
+                  any(a.get(f'{ns}name') == 'android.intent.action.MAIN' for a in qi.findall('action'))
+                  for qi in queries.findall('intent')
+              )
+              if not has_launcher_query:
+                  qi = ET.SubElement(queries, 'intent')
+                  qa = ET.SubElement(qi, 'action')
+                  qa.set(f'{ns}name', 'android.intent.action.MAIN')
+                  qc = ET.SubElement(qi, 'category')
+                  qc.set(f'{ns}name', 'android.intent.category.LAUNCHER')
+              for tel_action in ['android.intent.action.DIAL', 'android.intent.action.CALL']:
+                  has_tel = any(
+                      any(a.get(f'{ns}name') == tel_action for a in qi.findall('action'))
+                      for qi in queries.findall('intent')
+                  )
+                  if not has_tel:
+                      qi = ET.SubElement(queries, 'intent')
+                      qa = ET.SubElement(qi, 'action')
+                      qa.set(f'{ns}name', tel_action)
+                      qd = ET.SubElement(qi, 'data')
+                      qd.set(f'{ns}scheme', 'tel')
 
               tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+
+          # Copy native Bluetooth Music & MediaSession bridge into Android project
+          java_dst = 'android/app/src/main/java/com/personal/mycarapp'
+          if os.path.isdir('android-native'):
+              os.makedirs(java_dst, exist_ok=True)
+              for fname in os.listdir('android-native'):
+                  if fname.endswith('.java'):
+                      shutil.copyfile(os.path.join('android-native', fname), os.path.join(java_dst, fname))
+                      print(f'Copied native plugin file: {fname}')
 
           src_512 = 'public/pwa-512x512.png'
           src_192 = 'public/pwa-192x192.png'

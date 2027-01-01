@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bluetooth,
   ChevronLeft,
   Mic,
   MicOff,
@@ -7,6 +8,7 @@ import {
   Play,
   SkipBack,
   SkipForward,
+  Smartphone,
   Upload,
 } from 'lucide-react';
 import { ColorTheme, MusicTrack } from '../types';
@@ -17,6 +19,9 @@ interface MusicViewProps {
   tracks: MusicTrack[];
   theme: ColorTheme;
   isPlaying: boolean;
+  btActive?: boolean;
+  sourceType?: 'carplay' | 'bluetooth' | 'media' | 'none';
+  btDeviceName?: string;
   progressSec: number;
   onTogglePlay: () => void;
   onPrevTrack: () => void;
@@ -37,6 +42,9 @@ export const MusicView: React.FC<MusicViewProps> = ({
   track,
   theme,
   isPlaying,
+  btActive = false,
+  sourceType = 'none',
+  btDeviceName = '',
   progressSec,
   onTogglePlay,
   onPrevTrack,
@@ -247,6 +255,25 @@ export const MusicView: React.FC<MusicViewProps> = ({
 
       {/* Centered Floating Track Typography */}
       <div className="pointer-events-none relative z-10 flex h-[calc(100%-220px)] flex-col items-center justify-center px-6 text-center">
+        {btActive && !micActive && (
+          <div
+            className={`mb-3 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.22em] uppercase ${
+              sourceType === 'carplay' ? 'text-emerald-400' : 'text-sky-400'
+            }`}
+          >
+            {sourceType === 'carplay' ? (
+              <>
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>CarPlay · DiPlay</span>
+              </>
+            ) : (
+              <>
+                <Bluetooth className="h-3.5 w-3.5" />
+                <span>{btDeviceName ? `Bluetooth · ${btDeviceName}` : 'Bluetooth Audio'}</span>
+              </>
+            )}
+          </div>
+        )}
         <h1
           className="font-display text-3xl sm:text-5xl lg:text-6xl font-normal tracking-[0.26em] text-white uppercase drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
           style={{ textWrap: 'balance' }}

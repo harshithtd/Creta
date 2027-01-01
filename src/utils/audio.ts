@@ -20,6 +20,7 @@ class CarAudioEngine {
   private mediaSource: MediaElementAudioSourceNode | null = null;
   private micStream: MediaStream | null = null;
   private micSource: MediaStreamAudioSourceNode | null = null;
+  private welcomeAudio: HTMLAudioElement | null = null;
   private mode: 'synth' | 'file' | 'mic' = 'synth';
 
   private ensureContext(): AudioContext {
@@ -233,10 +234,24 @@ class CarAudioEngine {
   ) {
     if (customDataUrl) {
       try {
+        if (this.welcomeAudio) {
+          this.welcomeAudio.pause();
+          this.welcomeAudio.currentTime = 0;
+        }
         const audio = new Audio(customDataUrl);
-        audio.volume = Math.min(1, this.volume + 0.1);
+        audio.volume = Math.min(1, Math.max(0.7, this.volume + 0.1));
+        this.welcomeAudio = audio;
         void audio.play().catch(() => {
-          // ignore autoplay restriction
+          // If browser blocks autoplay on first load, play on first user touch/click
+          const unlock = () => {
+            window.removeEventListener('pointerdown', unlock);
+            window.removeEventListener('keydown', unlock);
+            if (this.welcomeAudio === audio && audio.paused) {
+              void audio.play().catch(() => {});
+            }
+          };
+          window.addEventListener('pointerdown', unlock, { once: true });
+          window.addEventListener('keydown', unlock, { once: true });
         });
       } catch {
         // fallback to synth chime

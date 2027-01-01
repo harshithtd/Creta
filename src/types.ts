@@ -185,6 +185,7 @@ export type BadgeStyleId =
 
 export interface AppSettings {
   driverName: string;
+  welcomeTitle: string;
   badgeStyle: BadgeStyleId;
   themeId: ThemeId;
   carId: string;
@@ -210,6 +211,9 @@ export interface AppSettings {
   warningChime: boolean;
   warnings: WarningRule[];
   carplayPackage: string;
+  androidAutoPackage: string;
+  defaultPhoneLink: 'carplay' | 'android-auto';
+  btAutoPlay: boolean;
 }
 
 export interface NavDestination {

@@ -28,7 +28,21 @@ import {
   TelemetryState,
 } from './types';
 import { carAudio } from './utils/audio';
-import { openDiPlay } from './utils/carplay';
+import {
+  BluetoothMediaState,
+  DEFAULT_BT_STATE,
+  btNext,
+  btPlayPause,
+  btPrevious,
+  btSetAutoPlay,
+  btSetAndroidAutoPackage,
+  btSetCarPlayPackage,
+  btSetVolume,
+  getBluetoothMediaState,
+  isNativeCarMediaAvailable,
+  subscribeBluetoothMedia,
+} from './utils/bluetoothMedia';
+import { openAndroidAuto, openDiPlay } from './utils/carplay';
 import { openGoogleMaps } from './utils/maps';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './utils/storage';
 
@@ -80,6 +94,7 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [progressSec, setProgressSec] = useState<number>(3);
   const [volume, setVolume] = useState<number>(0.72);
+  const [btState, setBtState] = useState<BluetoothMediaState>(DEFAULT_BT_STATE);
 
   // Welcome / Goodbye Overlay State (auto-shows on start when enabled)
   const [overlay, setOverlay] = useState<'none' | 'welcome' | 'goodbye'>(() =>
@@ -99,7 +114,83 @@ export default function App() {
     [settings.themeId]
   );
 
-  const activeTrack = tracks[trackIndex] ?? DEMO_TRACKS[0];
+  const isExternalMediaActive =
+    btState.available && (btState.carplayActive || btState.connected || btState.playing);
+
+  const activeTrack = useMemo<MusicTrack>(() => {
+    if (isExternalMediaActive) {
+      const isCp = btState.carplayActive || btState.sourceType === 'carplay';
+      return {
+        id: isCp ? 'carplay-live' : 'bluetooth-live',
+        title:
+          btState.title ||
+          (isCp
+            ? btState.playing
+              ? 'CARPLAY AUDIO'
+              : 'CARPLAY READY'
+            : btState.playing
+            ? 'BLUETOOTH AUDIO'
+            : btState.deviceName || 'BLUETOOTH READY'),
+        artist:
+          btState.artist ||
+          btState.sourceApp ||
+          (isCp
+            ? 'DiPlay CarPlay'
+            : btState.deviceName
+            ? `Connected · ${btState.deviceName}`
+            : 'Phone Bluetooth Audio'),
+        duration: btState.durationSec > 0 ? btState.durationSec : 180,
+        bpm: 112,
+        baseFreq: 110,
+        chord: [110, 164.81, 220],
+        palette: [activeTheme.waveA, activeTheme.waveB, activeTheme.waveC],
+      };
+    }
+    return tracks[trackIndex] ?? DEMO_TRACKS[0];
+  }, [isExternalMediaActive, btState, tracks, trackIndex, activeTheme]);
+
+  // Subscribe to native Android CarPlay (DiPlay) & Bluetooth Music bridge
+  useEffect(() => {
+    if (!isNativeCarMediaAvailable()) return;
+
+    const applyBtState = (next: BluetoothMediaState) => {
+      setBtState(next);
+      if (next.volume >= 0) {
+        setVolume(next.volume);
+      }
+      if (next.positionSec > 0 || next.playing) {
+        setProgressSec(next.positionSec);
+      }
+      if (next.carplayActive || next.connected || next.playing) {
+        carAudio.stopAllMusic();
+        setIsPlaying(false);
+      }
+    };
+
+    void getBluetoothMediaState().then(applyBtState);
+    const unsub = subscribeBluetoothMedia(applyBtState);
+    const poll = window.setInterval(() => {
+      void getBluetoothMediaState().then(applyBtState);
+    }, 2000);
+
+    return () => {
+      unsub();
+      window.clearInterval(poll);
+    };
+  }, []);
+
+  // Sync auto-play & CarPlay package preferences to native Android plugin
+  useEffect(() => {
+    void btSetAutoPlay(settings.btAutoPlay);
+  }, [settings.btAutoPlay]);
+
+  useEffect(() => {
+    void btSetCarPlayPackage(settings.carplayPackage);
+  }, [settings.carplayPackage]);
+
+  useEffect(() => {
+    void btSetAndroidAutoPackage(settings.androidAutoPackage);
+  }, [settings.androidAutoPackage]);
 
   // Persist settings
   useEffect(() => {
@@ -296,6 +387,12 @@ export default function App() {
   }, [isPlaying, activeTrack.duration, trackIndex, tracks]);
 
   const handleTogglePlay = useCallback(() => {
+    if (isExternalMediaActive) {
+      void btPlayPause().then(() => {
+        window.setTimeout(() => void getBluetoothMediaState().then(setBtState), 280);
+      });
+      return;
+    }
     if (isPlaying) {
       carAudio.stopAllMusic();
       setIsPlaying(false);
@@ -307,10 +404,16 @@ export default function App() {
       }
       setIsPlaying(true);
     }
-  }, [isPlaying, activeTrack]);
+  }, [isExternalMediaActive, isPlaying, activeTrack]);
 
   const handleSwitchTrack = useCallback(
     (delta: number) => {
+      if (isExternalMediaActive) {
+        void (delta >= 0 ? btNext() : btPrevious()).then(() => {
+          window.setTimeout(() => void getBluetoothMediaState().then(setBtState), 350);
+        });
+        return;
+      }
       const nextIdx = (trackIndex + delta + tracks.length) % tracks.length;
       setTrackIndex(nextIdx);
       setProgressSec(0);
@@ -323,13 +426,19 @@ export default function App() {
         }
       }
     },
-    [trackIndex, tracks, isPlaying]
+    [isExternalMediaActive, trackIndex, tracks, isPlaying]
   );
 
-  const handleVolumeChange = useCallback((v: number) => {
-    setVolume(v);
-    carAudio.setVolume(v);
-  }, []);
+  const handleVolumeChange = useCallback(
+    (v: number) => {
+      setVolume(v);
+      carAudio.setVolume(v);
+      if (btState.available) {
+        void btSetVolume(v);
+      }
+    },
+    [btState.available]
+  );
 
   const handleUploadAudio = useCallback(
     (file: File) => {
@@ -405,6 +514,33 @@ export default function App() {
     screen === 'car-library' ||
     screen === 'widgets';
 
+  const [linkToast, setLinkToast] = useState<string | null>(null);
+  const showLinkToast = useCallback((msg: string) => {
+    setLinkToast(msg);
+    window.setTimeout(() => setLinkToast((prev) => (prev === msg ? null : prev)), 4000);
+  }, []);
+
+  const handleOpenPhoneLink = useCallback(
+    async (mode: 'carplay' | 'android-auto') => {
+      if (mode === 'android-auto') {
+        const res = await openAndroidAuto(settings.androidAutoPackage);
+        if (res.viaNative && !res.launched) {
+          showLinkToast('Android Auto app not found — open Settings → CarPlay & Android Auto to pick your app.');
+        } else if (res.viaNative && res.matchedPackage && res.matchedPackage !== settings.androidAutoPackage) {
+          updateSettings({ androidAutoPackage: res.matchedPackage });
+        }
+      } else {
+        const res = await openDiPlay(settings.carplayPackage);
+        if (res.viaNative && !res.launched) {
+          showLinkToast('DiPlay not found — open Settings → CarPlay & Android Auto to pick your app or download DiPlay.');
+        } else if (res.viaNative && res.matchedPackage && res.matchedPackage !== settings.carplayPackage) {
+          updateSettings({ carplayPackage: res.matchedPackage });
+        }
+      }
+    },
+    [settings.androidAutoPackage, settings.carplayPackage, showLinkToast, updateSettings]
+  );
+
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Left Vertical Dock (or Bottom Bar on Mobile) */}
@@ -413,7 +549,8 @@ export default function App() {
           activeScreen={screen}
           onNavigate={setScreen}
           onOpenGoogleMaps={() => openGoogleMaps(`${destination.name} ${destination.subtitle}`, true)}
-          onOpenCarPlay={() => openDiPlay(settings.carplayPackage)}
+          onOpenCarPlay={() => void handleOpenPhoneLink(settings.defaultPhoneLink)}
+          phoneLinkMode={settings.defaultPhoneLink}
           daylightBoost={settings.daylightBoost}
           onToggleDaylight={() => updateSettings({ daylightBoost: !settings.daylightBoost })}
           now={now}
@@ -422,6 +559,21 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="relative flex-1 h-full min-w-0 overflow-hidden">
+        {/* Non-blocking phone link feedback toast */}
+        {linkToast && (
+          <div className="fixed top-3 left-1/2 z-40 -translate-x-1/2 flex max-w-[90vw] items-center gap-2.5 rounded-full border border-white/15 bg-[#0e1218]/95 px-4 py-2.5 text-xs font-medium text-zinc-100 backdrop-blur-md shadow-2xl">
+            <span>{linkToast}</span>
+            <button
+              type="button"
+              onClick={() => setLinkToast(null)}
+              aria-label="Dismiss message"
+              className="text-zinc-400 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Non-blocking live warning toast banner */}
         {activeWarning && (
           <div className="fixed top-3 left-1/2 z-40 -translate-x-1/2 flex items-center gap-3 rounded-full border border-red-500/45 bg-red-950/90 px-4 py-2 text-xs font-medium text-red-100 backdrop-blur-md shadow-xl">
@@ -451,14 +603,19 @@ export default function App() {
             telemetry={telemetry}
             destination={destination}
             track={activeTrack}
-            isPlaying={isPlaying}
-            progressSec={progressSec}
+            isPlaying={isExternalMediaActive ? btState.playing : isPlaying}
+            btActive={isExternalMediaActive}
+            sourceType={isExternalMediaActive ? btState.sourceType : 'none'}
+            btDeviceName={btState.deviceName}
+            progressSec={isExternalMediaActive ? btState.positionSec : progressSec}
             volume={volume}
             onTogglePlay={handleTogglePlay}
             onPrevTrack={() => handleSwitchTrack(-1)}
             onNextTrack={() => handleSwitchTrack(1)}
             onVolumeChange={handleVolumeChange}
-            onSeek={(sec) => setProgressSec(sec)}
+            onSeek={(sec) => {
+              if (!isExternalMediaActive) setProgressSec(sec);
+            }}
             onNavigate={setScreen}
             onOpenWidgetsWithSlot={handleOpenWidgetsWithSlot}
             onToggleHeadlights={() => updateSettings({ headlightsOn: !settings.headlightsOn })}
@@ -481,12 +638,17 @@ export default function App() {
             track={activeTrack}
             tracks={tracks}
             theme={activeTheme}
-            isPlaying={isPlaying}
-            progressSec={progressSec}
+            isPlaying={isExternalMediaActive ? btState.playing : isPlaying}
+            btActive={isExternalMediaActive}
+            sourceType={isExternalMediaActive ? btState.sourceType : 'none'}
+            btDeviceName={btState.deviceName}
+            progressSec={isExternalMediaActive ? btState.positionSec : progressSec}
             onTogglePlay={handleTogglePlay}
             onPrevTrack={() => handleSwitchTrack(-1)}
             onNextTrack={() => handleSwitchTrack(1)}
-            onSeek={(sec) => setProgressSec(sec)}
+            onSeek={(sec) => {
+              if (!isExternalMediaActive) setProgressSec(sec);
+            }}
             onUploadAudio={handleUploadAudio}
             onBack={() => setScreen('home')}
           />
@@ -499,7 +661,8 @@ export default function App() {
         {screen === 'apps' && (
           <AppsView
             theme={activeTheme}
-            carplayPackage={settings.carplayPackage}
+            onOpenCarPlay={() => void handleOpenPhoneLink('carplay')}
+            onOpenAndroidAuto={() => void handleOpenPhoneLink('android-auto')}
             onNavigate={setScreen}
             onReplayWelcome={handleReplayWelcome}
             onPlayGoodbye={handlePlayGoodbye}
@@ -561,10 +724,12 @@ export default function App() {
             settings={settings}
             theme={activeTheme}
             driveMode={driveMode}
+            btState={btState}
             onChangeDriveMode={setDriveMode}
             onUpdateSettings={updateSettings}
             onReplayWelcome={handleReplayWelcome}
             onPlayGoodbye={handlePlayGoodbye}
+            onOpenCarLibrary={() => setScreen('car-library')}
             onResetAll={handleResetAll}
             onBack={() => setScreen('home')}
           />
@@ -580,6 +745,12 @@ export default function App() {
           onFinish={() => {
             carAudio.cancelWelcomeSpeech();
             setOverlay('none');
+            setScreen('home');
+          }}
+          onEditName={() => {
+            carAudio.cancelWelcomeSpeech();
+            setOverlay('none');
+            setScreen('settings');
           }}
         />
       )}

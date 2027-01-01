@@ -17,6 +17,7 @@ interface DockProps {
   onNavigate: (screen: ScreenId) => void;
   onOpenGoogleMaps: () => void;
   onOpenCarPlay: () => void;
+  phoneLinkMode?: 'carplay' | 'android-auto';
   daylightBoost: boolean;
   onToggleDaylight: () => void;
   now: Date;
@@ -38,10 +39,14 @@ export const Dock: React.FC<DockProps> = ({
   onNavigate,
   onOpenGoogleMaps,
   onOpenCarPlay,
+  phoneLinkMode = 'carplay',
   daylightBoost,
   onToggleDaylight,
   now,
 }) => {
+  const isAndroidAuto = phoneLinkMode === 'android-auto';
+  const linkShortLabel = isAndroidAuto ? 'Auto' : 'CarPlay';
+  const linkTitle = isAndroidAuto ? 'Open Android Auto' : 'Open CarPlay (DiPlay)';
   const timeStr = formatClockTime(now);
 
   return (
@@ -101,15 +106,21 @@ export const Dock: React.FC<DockProps> = ({
           <button
             type="button"
             onClick={onOpenCarPlay}
-            title="Open CarPlay (DiPlay)"
-            aria-label="Open CarPlay in DiPlay"
+            title={linkTitle}
+            aria-label={linkTitle}
             className="group flex flex-col items-center gap-1.5 rounded-2xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-w-[60px] min-h-[56px] justify-center"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/25 bg-emerald-500/12 text-emerald-400 transition-all duration-150 group-hover:bg-emerald-500/22 group-hover:shadow-[0_0_18px_rgba(16,185,129,0.35)]">
+            <span
+              className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-150 ${
+                isAndroidAuto
+                  ? 'border-sky-400/25 bg-sky-500/12 text-sky-400 group-hover:bg-sky-500/22 group-hover:shadow-[0_0_18px_rgba(56,189,248,0.35)]'
+                  : 'border-emerald-400/25 bg-emerald-500/12 text-emerald-400 group-hover:bg-emerald-500/22 group-hover:shadow-[0_0_18px_rgba(16,185,129,0.35)]'
+              }`}
+            >
               <Smartphone className="h-5 w-5" />
             </span>
             <span className="text-[11px] font-medium tracking-tight whitespace-nowrap text-zinc-300 group-hover:text-white">
-              CarPlay
+              {linkShortLabel}
             </span>
           </button>
         </nav>
@@ -183,11 +194,13 @@ export const Dock: React.FC<DockProps> = ({
         <button
           type="button"
           onClick={onOpenCarPlay}
-          aria-label="Open CarPlay"
-          className="flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-emerald-400"
+          aria-label={linkTitle}
+          className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-1 text-[10px] font-medium ${
+            isAndroidAuto ? 'text-sky-400' : 'text-emerald-400'
+          }`}
         >
           <Smartphone className="h-5 w-5" />
-          <span>CarPlay</span>
+          <span>{linkShortLabel}</span>
         </button>
         <button
           type="button"
