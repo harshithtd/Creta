@@ -49,7 +49,12 @@ class AppErrorBoundary extends React.Component<
 }
 
 try {
-  registerSW({ immediate: true });
+  const isCapacitorNative =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+  if (!isCapacitorNative) {
+    registerSW({ immediate: true });
+  }
 } catch {
   // ignore in native APK where service worker is removed
 }

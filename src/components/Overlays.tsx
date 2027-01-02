@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Pencil, SkipForward } from 'lucide-react';
 import { AppSettings, CarModel, ColorTheme, TelemetryState } from '../types';
 import { CarStage } from './CarStage';
 
@@ -22,7 +22,7 @@ function getTimeOfDayGreeting(): string {
 
 export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
   settings,
-  car: _car,
+  car,
   theme,
   onFinish,
   onEditName,
@@ -30,7 +30,8 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const finishedRef = useRef(false);
   const [phase, setPhase] = useState<'logo' | 'beam' | 'reveal' | 'subtitle' | 'exit'>('logo');
-  const [videoFailed, setVideoFailed] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [useFallback, setUseFallback] = useState(false);
 
   const finishOnce = () => {
     if (finishedRef.current) return;
@@ -42,17 +43,28 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
     const vid = videoRef.current;
     if (vid) {
       void vid.play().catch(() => {
-        // Fallback if autoplay is blocked on some browsers
+        setUseFallback(true);
+        setPhase('subtitle');
       });
     }
+
+    // If video hasn't started playing within 1.8s (e.g. WebView codec stall), show CarStage fallback instead of black screen
+    const stallTimer = window.setTimeout(() => {
+      const current = videoRef.current;
+      if (!current || current.paused || current.currentTime === 0) {
+        setUseFallback(true);
+        setPhase('subtitle');
+      }
+    }, 1800);
 
     // Safety fallback timer so the user is never stuck on the welcome screen
     const fallbackTimer = window.setTimeout(() => {
       setPhase('exit');
-      window.setTimeout(finishOnce, 450);
-    }, 9000);
+      window.setTimeout(finishOnce, 400);
+    }, 8200);
 
     return () => {
+      window.clearTimeout(stallTimer);
       window.clearTimeout(fallbackTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,26 +91,26 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
 
   const handleVideoEnded = () => {
     setPhase('exit');
-    window.setTimeout(finishOnce, 320);
+    window.setTimeout(finishOnce, 280);
   };
 
   const greetingLine =
     (typeof settings.welcomeTitle === 'string' ? settings.welcomeTitle.trim() : '') ||
     `Welcome back, ${(typeof settings.driverName === 'string' ? settings.driverName.trim() : '') || 'Driver'}`;
 
-  const showBeam = phase === 'beam' || phase === 'reveal' || phase === 'subtitle';
-  const showTitle = phase === 'reveal' || phase === 'subtitle';
-  const showSubtitle = phase === 'subtitle';
+  const showBeam = useFallback || phase === 'beam' || phase === 'reveal' || phase === 'subtitle';
+  const showTitle = useFallback || phase === 'reveal' || phase === 'subtitle';
+  const showSubtitle = useFallback || phase === 'subtitle';
 
   return (
     <div
       onClick={finishOnce}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#000000] cursor-pointer overflow-hidden transition-opacity duration-500 ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#050608] cursor-pointer overflow-hidden transition-opacity duration-500 ${
         phase === 'exit' ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
       {/* Full-bleed startup animation video */}
-      {!videoFailed ? (
+      {!useFallback && (
         <video
           ref={videoRef}
           src={WELCOME_VIDEO_SRC}
@@ -106,19 +118,25 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
           autoPlay
           playsInline
           preload="auto"
+          onPlaying={() => setVideoPlaying(true)}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleVideoEnded}
           onError={() => {
-            setVideoFailed(true);
+            setUseFallback(true);
             setPhase('subtitle');
-            window.setTimeout(finishOnce, 3600);
+            window.setTimeout(finishOnce, 3200);
           }}
-          className="h-full w-full object-contain sm:object-cover bg-black select-none"
+          className={`h-full w-full object-contain sm:object-cover bg-[#050608] select-none transition-opacity duration-300 ${
+            videoPlaying ? 'opacity-100' : 'opacity-0'
+          }`}
         />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center p-6 bg-[#050608]">
+      )}
+
+      {/* Instant car fallback shown if video is slow, unsupported, or blocked */}
+      {(useFallback || !videoPlaying) && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 bg-[#050608]">
           <CarStage
-            car={_car}
+            car={car}
             paintId={settings.paintId}
             rimId={settings.rimId}
             plateStyle={settings.plateStyle}
@@ -139,23 +157,37 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
         }`}
         style={{
           background:
-            'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.68) 48%, transparent 100%)',
+            'linear-gradient(to top, rgba(5,6,8,0.92) 0%, rgba(5,6,8,0.68) 48%, transparent 100%)',
         }}
       />
 
-      {onEditName && (
+      {/* Top-right controls: Edit name & Skip */}
+      <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+        {onEditName && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditName();
+            }}
+            className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3.5 py-2 text-[11px] font-medium text-zinc-200 backdrop-blur-md hover:border-white/35 hover:text-white transition-colors"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>Edit name</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onEditName();
+            finishOnce();
           }}
-          className="absolute top-5 right-5 z-20 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3.5 py-2 text-[11px] font-medium text-zinc-200 backdrop-blur-md hover:border-white/35 hover:text-white transition-colors"
+          className="flex items-center gap-1 rounded-full border border-white/15 bg-black/60 px-3.5 py-2 text-[11px] font-medium text-zinc-200 backdrop-blur-md hover:border-white/35 hover:text-white transition-colors"
         >
-          <Pencil className="h-3.5 w-3.5" />
-          <span>Edit name</span>
+          <span>Skip</span>
+          <SkipForward className="h-3.5 w-3.5" />
         </button>
-      )}
+      </div>
 
       {/* Video-synchronized animated greeting overlay */}
       <div className="pointer-events-none absolute inset-x-0 bottom-[8vh] sm:bottom-[9vh] z-10 flex flex-col items-center px-6 text-center">
