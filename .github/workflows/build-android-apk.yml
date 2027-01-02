@@ -52,6 +52,7 @@ jobs:
         run: |
           if [ -d "dist/assets/aistudio" ]; then
             find dist/assets/aistudio -type f -name 'Screenshot_*.jpg' -delete
+            find dist/assets/aistudio -type f -name 'Screen_Recording_*.mp4' -delete
             rm -f dist/assets/aistudio/gemini_generated_video_d8e4cb6b_3b2b6bb2.mp4
             rm -f dist/assets/aistudio/honda_airlines_e0ed6ace.mp4
           fi
@@ -215,6 +216,16 @@ jobs:
                   content = re.sub(r'#[0-9a-fA-F]{6,8}', '#050608', content)
                   with open(bg_xml, 'w', encoding='utf-8') as f:
                       f.write(content)
+          # Auto-increment versionCode / versionName on every CI build
+          gradle_path = 'android/app/build.gradle'
+          if os.path.exists(gradle_path):
+              run_num = os.environ.get('GITHUB_RUN_NUMBER', '1')
+              with open(gradle_path, 'r', encoding='utf-8') as f:
+                  gtxt = f.read()
+              gtxt = re.sub(r'versionCode\s+\d+', f'versionCode {run_num}', gtxt, count=1)
+              gtxt = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_num}"', gtxt, count=1)
+              with open(gradle_path, 'w', encoding='utf-8') as f:
+                  f.write(gtxt)
           print('Android manifest and icons configured successfully.')
           EOF
 

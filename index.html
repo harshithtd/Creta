@@ -56,16 +56,23 @@
           box.appendChild(btn);
           root.appendChild(box);
         }
+        function isBenignDevError(msg) {
+          var s = String(msg || '');
+          return /SendBeforeConnectError|@vite\/client|@vite-plugin-pwa|WebSocket/i.test(s);
+        }
         window.addEventListener('error', function (e) {
           if (e && (e.message || (e.target && e.target.src))) {
             var src = e.target && e.target.src;
             if (src && !/\.js(\?|$)/i.test(src)) return;
-            showFatal(e.message || ('Failed to load ' + src));
+            var msg = e.message || ('Failed to load ' + src);
+            if (isBenignDevError(msg)) return;
+            showFatal(msg);
           }
         }, true);
         window.addEventListener('unhandledrejection', function (e) {
           var reason = e && e.reason;
           var text = reason && reason.message ? reason.message : String(reason || '');
+          if (isBenignDevError(text)) return;
           if (text && /SyntaxError|ReferenceError|TypeError|ChunkLoad/i.test(text)) {
             showFatal(text);
           }
