@@ -53,7 +53,9 @@ interface NativeCarMediaPlugin {
   addListener: (
     eventName: 'mediaChanged',
     listener: (state: Partial<BluetoothMediaState>) => void
-  ) => Promise<{ remove: () => Promise<void> }>;
+  ) =>
+    | { remove: () => void | Promise<void> }
+    | Promise<{ remove: () => void | Promise<void> }>;
 }
 
 const DEFAULT_BT_STATE: BluetoothMediaState = {
@@ -130,26 +132,44 @@ export function subscribeBluetoothMedia(
   onUpdate: (state: BluetoothMediaState) => void
 ): () => void {
   const plugin = getNativePlugin();
-  if (!plugin) return () => {};
+  if (!plugin || typeof plugin.addListener !== 'function') return () => {};
 
+  type ListenerHandle = { remove: () => void | Promise<void> };
   let active = true;
-  let removeHandle: { remove: () => Promise<void> } | null = null;
+  let removeHandle: ListenerHandle | null = null;
 
-  void plugin
-    .addListener('mediaChanged', (raw) => {
+  try {
+    const result = plugin.addListener('mediaChanged', (raw) => {
       if (active) onUpdate(normalizeState(raw));
-    })
-    .then((h) => {
-      removeHandle = h;
-    })
-    .catch(() => {
-      // ignore
     });
+
+    if (result && typeof (result as Promise<ListenerHandle>).then === 'function') {
+      void (result as Promise<ListenerHandle>)
+        .then((h) => {
+          if (active) {
+            removeHandle = h;
+          } else if (h && typeof h.remove === 'function') {
+            void Promise.resolve(h.remove()).catch(() => {});
+          }
+        })
+        .catch(() => {
+          // ignore
+        });
+    } else if (result && typeof (result as ListenerHandle).remove === 'function') {
+      removeHandle = result as ListenerHandle;
+    }
+  } catch {
+    // ignore listener errors on older WebViews
+  }
 
   return () => {
     active = false;
-    if (removeHandle) {
-      void removeHandle.remove().catch(() => {});
+    if (removeHandle && typeof removeHandle.remove === 'function') {
+      try {
+        void Promise.resolve(removeHandle.remove()).catch(() => {});
+      } catch {
+        // ignore
+      }
     }
   };
 }
